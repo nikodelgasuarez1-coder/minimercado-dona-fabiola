@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | Minimercado Doña Fabiola</title>
+<link rel="stylesheet" href="css/estilos.css">
+<style>
+:root{
+  --verde:#176b45;--oscuro:#123d2c;--fondo:#f4f7f5;
+  --texto:#1c2b23;--suave:#718078;--borde:#e8eee9;
+}
+body{background:var(--fondo);color:var(--texto)}
+.contenedor{min-height:100vh}
+.contenido{padding:28px;min-width:0}
+.encabezado{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:15px;margin-bottom:25px;flex-wrap:wrap
+}
+.encabezado h1{font-size:25px;margin:0;color:var(--oscuro)}
+.encabezado span{color:var(--suave);font-size:13px}
+.portada{
+  padding:28px;border-radius:18px;color:white;margin-bottom:24px;
+  background:linear-gradient(115deg,#123d2c,#218456);
+  display:flex;justify-content:space-between;align-items:center;gap:20px;
+  box-shadow:0 10px 30px #176b4520
+}
+.portada h2{font-size:25px;margin:0 0 8px}
+.portada p{margin:0;color:#e0f1e7}
+.portada-fecha{text-align:right;font-size:13px;color:#e0f1e7}
+.seccion-titulo{display:flex;justify-content:space-between;align-items:center;margin:25px 0 14px}
+.seccion-titulo h2{font-size:18px;margin:0}
+.seccion-titulo span{font-size:12px;color:var(--suave)}
+.resumen-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:16px;margin:18px 0
+}
+.resumen-card{
+  background:white;padding:20px;border-radius:15px;
+  border:1px solid var(--borde);box-shadow:0 4px 15px #152b1b08;
+  position:relative;overflow:hidden;transition:.2s
+}
+.resumen-card:hover{transform:translateY(-3px);box-shadow:0 9px 22px #152b1b12}
+.resumen-card h3{font-size:13px;color:var(--suave);font-weight:600;margin:0 0 13px}
+.resumen-card strong{font-size:27px;color:var(--oscuro)}
+.resumen-card::after{
+  content:"";position:absolute;right:-20px;bottom:-35px;
+  width:90px;height:90px;border-radius:50%;background:#e8f4ec
+}
+.panel{
+  background:white;border:1px solid var(--borde);border-radius:16px;
+  padding:22px;margin-bottom:20px;box-shadow:0 4px 15px #152b1b08
+}
+.panel h2{font-size:17px;margin:0 0 17px}
+.tabla-contenedor{overflow-x:auto}
+#tablaUltimasVentas{width:100%;border-collapse:collapse}
+#tablaUltimasVentas td,#tablaUltimasVentas th{
+  padding:14px;text-align:left;border-bottom:1px solid var(--borde);
+  font-size:13px;white-space:nowrap
+}
+#tablaUltimasVentas th{color:var(--suave);font-weight:600;background:#fafcfb}
+.accesos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.acceso{
+  display:block;text-decoration:none;padding:17px;border-radius:12px;
+  border:1px solid var(--borde);background:#fbfdfb;color:var(--oscuro);
+  transition:.2s
+}
+.acceso:hover{background:#eaf5ed;border-color:#b9d9c3;transform:translateY(-2px)}
+.acceso b{display:block;font-size:14px;margin-bottom:6px}
+.acceso span{font-size:12px;color:var(--suave)}
+.estado-linea{font-size:13px;color:var(--suave)}
+.pie-dashboard{text-align:center;padding:20px;color:var(--suave);font-size:12px}
+@media(max-width:700px){
+ .contenido{padding:17px}
+ .portada{align-items:flex-start;flex-direction:column}
+ .portada-fecha{text-align:left}
+ .resumen-card{padding:17px}
+}
+</style>
+</head>
+<body>
+<div class="contenedor">
+<aside class="sidebar">
+  <div class="logo">🛒 Doña Fabiola</div>
+  <p>MENÚ PRINCIPAL</p>
+  <a href="dashboard.html" class="activo">Inicio</a>
+  <a href="productos.html">Productos</a>
+  <a href="inventario.html">Inventario</a>
+
+  <a href="reportes.html">Reportes</a>
+  <a href="usuarios.html">Usuarios</a>
+  <a href="movimientos.html">Movimientos</a>
+  <a href="proveedores.html">Proveedores</a>
+  <a href="compras.html">Compras</a>
+  <a href="#" id="cerrarSesion">Cerrar sesión</a>
+</aside>
+
+<main class="contenido">
+  <header class="encabezado">
+    <h1>Panel de administración</h1>
+    <span>MINIMERCADO DOÑA FABIOLA · SISTEMA DE GESTIÓN</span>
+  </header>
+
+  <section class="portada">
+    <div>
+      <h2>Control general del negocio</h2>
+      <p>Consulta el rendimiento de tus ventas y el estado del inventario.</p>
+    </div>
+    <div class="portada-fecha">
+      <strong id="fechaDashboard">Cargando fecha...</strong>
+      <p id="estadoDashboard">Conectando con Firebase...</p>
+    </div>
+  </section>
+
+  <div class="seccion-titulo">
+    <h2>Indicadores del negocio</h2>
+    <span>Información en tiempo real</span>
+  </div>
+
+  <section class="resumen-grid">
+    <article class="resumen-card"><h3>Ventas de hoy</h3><strong id="ventasHoy">0</strong></article>
+    <article class="resumen-card"><h3>Ingresos de hoy</h3><strong id="ingresosHoy">$0</strong></article>
+    <article class="resumen-card"><h3>Ventas del mes</h3><strong id="ventasMes">0</strong></article>
+    <article class="resumen-card"><h3>Ingresos del mes</h3><strong id="ingresosMes">$0</strong></article>
+    <article class="resumen-card"><h3>Productos registrados</h3><strong id="totalProductosDashboard">0</strong></article>
+    <article class="resumen-card"><h3>Productos agotados</h3><strong id="productosAgotadosDashboard">0</strong></article>
+    <article class="resumen-card"><h3>Productos con stock bajo</h3><strong id="productosBajosDashboard">0</strong></article>
+  </section>
+
+  <section class="panel">
+    <div class="seccion-titulo">
+      <h2>Accesos rápidos</h2>
+      <span>Administración</span>
+    </div>
+    <div class="accesos-grid">
+      <a class="acceso" href="ventas.html"><b>＋ Registrar venta</b><span>Registrar una operación</span></a>
+      <a class="acceso" href="productos.html"><b>▦ Productos</b><span>Gestionar catálogo</span></a>
+      <a class="acceso" href="compras.html"><b>▣ Compras</b><span>Abastecer inventario</span></a>
+      <a class="acceso" href="inventario.html"><b>▤ Inventario</b><span>Revisar existencias</span></a>
+      <a class="acceso" href="reportes.html"><b>▥ Reportes</b><span>Analizar resultados</span></a>
+      <a class="acceso" href="usuarios.html"><b>♙ Usuarios</b><span>Administrar cuentas</span></a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Últimas ventas</h2>
+    <div class="tabla-contenedor">
+      <table>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Productos</th><th>Total</th><th>Estado</th></tr></thead>
+        <tbody id="tablaUltimasVentas">
+          <tr><td colspan="5">Cargando ventas...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Estado del inventario</h2>
+    <p id="resumenInventarioDashboard" class="estado-linea">Consultando inventario...</p>
+  </section>
+
+  <footer class="pie-dashboard">Minimercado Doña Fabiola · Gestión administrativa</footer>
+</main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js"></script>
+<script src="js/roles.js?v=20261126-3"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

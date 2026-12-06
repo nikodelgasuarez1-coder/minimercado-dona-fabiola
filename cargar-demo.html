@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carga de datos DEMO</title>
+<link rel="stylesheet" href="css/estilos.css">
+<style>
+body{padding:25px;background:#f3f5f7}
+.carga{max-width:750px;margin:30px auto;background:white;padding:25px;border-radius:12px}
+button{padding:13px 22px;cursor:pointer}
+#resultado{white-space:pre-wrap;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="carga">
+<h1>Minimercado Doña Fabiola</h1>
+<h2>Cargador automático de datos de demostración</h2>
+<p>Se crearán productos, ventas, proveedores y movimientos ficticios. Los registros tendrán identificadores DEMO y no se borrarán tus datos existentes.</p>
+<button id="btnCargar">CARGAR DATOS DE DEMOSTRACIÓN</button>
+<p id="resultado">Inicia sesión como administrador para continuar.</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js"></script>
+
+<script>
+const resultado = document.getElementById("resultado");
+const boton = document.getElementById("btnCargar");
+
+const catalogo = [
+["Arroz Diana 1 kg","Granos",4200,35],
+["Arroz Roa 1 kg","Granos",4100,28],
+["Lentejas 500 g","Granos",3800,22],
+["Frijol cargamanto 500 g","Granos",6500,18],
+["Garbanzo 500 g","Granos",4300,15],
+["Azucar 1 kg","Despensa",4500,30],
+["Sal Refisal 1 kg","Despensa",2200,25],
+["Harina de maiz 1 kg","Despensa",3900,20],
+["Aceite vegetal 900 ml","Despensa",8500,24],
+["Cafe molido 250 g","Despensa",10500,16],
+["Leche entera 1 L","Lacteos",4200,30],
+["Leche deslactosada 1 L","Lacteos",4900,18],
+["Queso campesino 500 g","Lacteos",12500,12],
+["Yogur fresa 1 L","Lacteos",7200,15],
+["Mantequilla 250 g","Lacteos",6800,14],
+["Huevos x 12","Lacteos",9500,20],
+["Coca-Cola 1.5 L","Bebidas",6500,25],
+["Colombiana 1.5 L","Bebidas",6200,18],
+["Agua 600 ml","Bebidas",2000,40],
+["Jugo Hit 500 ml","Bebidas",2800,32],
+["Papas Margarita 105 g","Snacks",4200,20],
+["Galletas Festival","Snacks",1800,35],
+["Chocolatina Jet","Snacks",1500,45],
+["Mani salado 100 g","Snacks",2500,20],
+["Atun en lata","Enlatados",7200,18],
+["Maiz dulce en lata","Enlatados",4800,14],
+["Sardinas en lata","Enlatados",6500,12],
+["Detergente en polvo 1 kg","Aseo",9800,16],
+["Jabon de baño","Aseo",3200,28],
+["Papel higienico x 4","Aseo",7500,20],
+["Crema dental","Aseo",6200,15],
+["Lavaloza 500 ml","Aseo",4500,18],
+["Pasta espagueti 500 g","Despensa",3200,25],
+["Salsa de tomate 400 g","Despensa",5200,14],
+["Mayonesa 400 g","Despensa",6800,12],
+["Avena 500 g","Despensa",3900,18],
+["Pan tajado","Panaderia",6500,15],
+["Arepas x 5","Panaderia",5500,16],
+["Salchichas x 10","Carnes y embutidos",8500,12],
+["Jamon 250 g","Carnes y embutidos",9200,10]
+];
+
+const proveedores = [
+["Distribuciones Santander","900123001-1","6076001001","ventas@distribuciones-demo.com","Bucaramanga","Carlos Demo"],
+["Alimentos del Oriente","900123002-2","6076001002","contacto@oriente-demo.com","Floridablanca","Laura Demo"],
+["Lacteos La Granja","900123003-3","6076001003","pedidos@granja-demo.com","Girón","Andrés Demo"],
+["Bebidas Nacionales","900123004-4","6076001004","ventas@bebidas-demo.com","Bucaramanga","Sofia Demo"],
+["Aseo y Hogar","900123005-5","6076001005","ventas@aseo-demo.com","Piedecuesta","Miguel Demo"],
+["Snacks y Golosinas","900123006-6","6076001006","pedidos@snacks-demo.com","Bucaramanga","Diana Demo"],
+["Despensa Central","900123007-7","6076001007","contacto@despensa-demo.com","Lebrija","Juan Demo"],
+["Comercializadora ABC","900123008-8","6076001008","ventas@abc-demo.com","Bucaramanga","Paula Demo"]
+];
+
+function fechaAtras(dias, hora=10) {
+    const f = new Date();
+    f.setDate(f.getDate()-dias);
+    f.setHours(hora, 15, 0, 0);
+    return firebase.firestore.Timestamp.fromDate(f);
+}
+
+async function guardarColeccion(nombre, documentos) {
+    const db = firebase.firestore();
+    const tamano = 400;
+
+    for (let inicio=0; inicio<documentos.length; inicio+=tamano) {
+        const lote = db.batch();
+        documentos.slice(inicio,inicio+tamano).forEach(item => {
+            lote.set(db.collection(nombre).doc(item.id), item.datos);
+        });
+        await lote.commit();
+    }
+}
+
+boton.addEventListener("click", async () => {
+    boton.disabled = true;
+    resultado.textContent = "Comprobando administrador...";
+
+    try {
+        const usuario = firebase.auth().currentUser;
+        if (!usuario) throw new Error("Inicia sesión primero en el sistema.");
+
+        const perfil = await firebase.firestore()
+            .collection("usuarios").doc(usuario.uid).get();
+
+        if (!perfil.exists ||
+            perfil.data().rol !== "administrador" ||
+            perfil.data().activo !== true) {
+            throw new Error("Solo el administrador activo puede cargar datos.");
+        }
+
+        const db = firebase.firestore();
+
+        resultado.textContent = "Preparando 40 productos...";
+
+        const docsProductos = catalogo.map((p,i) => ({
+            id: `demo_producto_${String(i+1).padStart(2,"0")}`,
+            datos: {
+                nombre:p[0],
+                categoria:p[1],
+                precio:p[2],
+                stock:p[3],
+                stockMinimo:5,
+                activo:true,
+                esDemo:true,
+                etiqueta:"DEMO - dato ficticio"
+            }
+        }));
+
+        resultado.textContent = "Guardando productos...";
+        await guardarColeccion("productos",docsProductos);
+
+        resultado.textContent = "Guardando proveedores...";
+        const docsProveedores = proveedores.map((p,i) => ({
+            id:`demo_proveedor_${String(i+1).padStart(2,"0")}`,
+            datos:{
+                nombre:p[0],nit:p[1],telefono:p[2],
+                correo:p[3],direccion:p[4],contacto:p[5],
+                esDemo:true,etiqueta:"DEMO - dato ficticio"
+            }
+        }));
+        await guardarColeccion("proveedores",docsProveedores);
+
+        resultado.textContent = "Generando 30 ventas ficticias...";
+        const docsVentas = [];
+
+        for(let i=0;i<30;i++) {
+            const cantidadItems = 1+(i%3);
+            const items = [];
+            let total = 0;
+
+            for(let j=0;j<cantidadItems;j++) {
+                const indice = (i*3+j*7)%catalogo.length;
+                const p = catalogo[indice];
+                const cantidad = 1+((i+j)%3);
+                const subtotal = p[2]*cantidad;
+                total += subtotal;
+
+                items.push({
+                    productoId:`demo_producto_${String(indice+1).padStart(2,"0")}`,
+                    nombre:p[0],
+                    precio:p[2],
+                    cantidad,
+                    subtotal
+                });
+            }
+
+            docsVentas.push({
+                id:`demo_venta_${String(i+1).padStart(3,"0")}`,
+                datos:{
+                    items,
+                    subtotal:total,
+                    total,
+                    fecha:fechaAtras(i,9+(i%9)),
+                    usuario:"DEMO - venta ficticia",
+                    usuarioId:usuario.uid,
+                    estado:"Completada",
+                    metodoPago:["Efectivo","Transferencia","Tarjeta"][i%3],
+                    esDemo:true,
+                    etiqueta:"DEMO - no es una venta real"
+                }
+            });
+        }
+
+        await guardarColeccion("ventas",docsVentas);
+
+        resultado.textContent = "Generando historial de inventario...";
+        const docsMovimientos = [];
+
+        for(let i=0;i<20;i++) {
+            const indice = (i*5)%catalogo.length;
+            const p = catalogo[indice];
+            const cantidad = 1+(i%5);
+            const anterior = p[3];
+            const entrada = i%2===0;
+            const nuevo = entrada ? anterior+cantidad : Math.max(0,anterior-cantidad);
+
+            docsMovimientos.push({
+                id:`demo_movimiento_${String(i+1).padStart(3,"0")}`,
+                datos:{
+                    productoId:`demo_producto_${String(indice+1).padStart(2,"0")}`,
+                    productoNombre:p[0],
+                    tipo:entrada?"entrada":"salida",
+                    cantidad,
+                    stockAnterior:anterior,
+                    stockNuevo:nuevo,
+                    motivo:"Registro ficticio para demostración académica",
+                    usuario:"DEMO - movimiento ficticio",
+                    usuarioId:usuario.uid,
+                    fecha:fechaAtras(i,11),
+                    esDemo:true,
+                    etiqueta:"DEMO - dato ficticio"
+                }
+            });
+        }
+
+        await guardarColeccion("movimientos",docsMovimientos);
+
+        resultado.textContent =
+            "¡CARGA COMPLETADA!\n\n" +
+            "40 productos de demostración\n" +
+            "30 ventas ficticias\n" +
+            "8 proveedores de demostración\n" +
+            "20 movimientos ficticios\n\n" +
+            "No se eliminaron los registros anteriores.\n" +
+            "Puedes volver a cargar sin duplicar estos identificadores DEMO.\n\n" +
+            "Ya puedes publicar los cambios de datos en Firebase.";
+
+    } catch(error) {
+        resultado.textContent =
+            "No se completó toda la carga.\n\n" +
+            error.message +
+            "\n\nRevisa las reglas de Firestore y los permisos de administrador.";
+    } finally {
+        boton.disabled = false;
+    }
+});
+</script>
+</body>
+</html>

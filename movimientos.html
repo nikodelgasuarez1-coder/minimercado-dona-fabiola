@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movimientos de inventario | Minimercado Doña Fabiola</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="contenedor">
+    <aside class="sidebar">
+        <h2>Doña Fabiola</h2>
+        <p>MENÚ PRINCIPAL</p>
+        <a href="dashboard.html">Inicio</a>
+        <a href="productos.html">Productos</a>
+        <a href="inventario.html">Inventario</a>
+        <a href="ventas.html">Ventas</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="movimientos.html" class="activo">Movimientos</a>
+        <a href="#" id="cerrarSesion">Cerrar sesión</a>
+    </aside>
+
+    <main class="contenido">
+        <header class="encabezado">
+            <h1>Movimientos de inventario</h1>
+            <span>Minimercado Doña Fabiola</span>
+        </header>
+
+        <section class="panel">
+            <h2>Registrar movimiento</h2>
+            <form id="formMovimiento">
+                <label for="productoMovimiento">Producto</label>
+                <select id="productoMovimiento" required>
+                    <option value="">Cargando productos...</option>
+                </select>
+
+                <label for="tipoMovimiento">Tipo de movimiento</label>
+                <select id="tipoMovimiento" required>
+                    <option value="entrada">Entrada de mercancía</option>
+                    <option value="salida">Salida de mercancía</option>
+                    <option value="ajuste">Ajustar existencia</option>
+                </select>
+
+                <label for="cantidadMovimiento">Cantidad</label>
+                <input type="number" id="cantidadMovimiento" min="1" step="1" required>
+
+                <label for="motivoMovimiento">Motivo</label>
+                <input type="text" id="motivoMovimiento" maxlength="150"
+                       placeholder="Ej. Compra a proveedor, producto dañado..." required>
+
+                <button type="submit">Registrar movimiento</button>
+            </form>
+            <p id="mensajeMovimiento"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Historial de movimientos</h2>
+            <div style="overflow-x:auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Producto</th>
+                            <th>Tipo</th>
+                            <th>Cantidad</th>
+                            <th>Existencia anterior</th>
+                            <th>Existencia nueva</th>
+                            <th>Usuario</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaMovimientos">
+                        <tr><td colspan="8">Cargando movimientos...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js"></script>
+<script src="js/roles.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

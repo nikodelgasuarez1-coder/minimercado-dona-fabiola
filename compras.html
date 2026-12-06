@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compras | Minimercado Doña Fabiola</title>
+<link rel="stylesheet" href="css/estilos.css">
+<style>
+.contenedor-compras{max-width:1100px;margin:30px auto;padding:20px}
+.panel-compras{background:#fff;border-radius:12px;padding:22px;margin-bottom:20px;box-shadow:0 2px 10px #0000000c}
+.form-compras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;align-items:end}
+.form-compras label{display:block;font-weight:600;margin-bottom:6px}
+.form-compras input,.form-compras select{width:100%;padding:11px;border:1px solid #ccc;border-radius:7px}
+.btn-compras{padding:11px 17px;border:0;border-radius:7px;cursor:pointer;background:#176b45;color:white;font-weight:600}
+.btn-secundario{background:#526174}
+.tabla-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{padding:12px;border-bottom:1px solid #e6e6e6;text-align:left}
+.total-compra{text-align:right;font-size:23px;font-weight:700;margin-top:18px}
+#mensajeCompras{white-space:pre-wrap;margin-top:15px}
+</style>
+</head>
+<body>
+<div class="contenedor">
+    <aside class="sidebar">
+        <h2>Doña Fabiola</h2>
+        <p>MENÚ PRINCIPAL</p>
+        <a href="dashboard.html">Inicio</a>
+        <a href="productos.html">Productos</a>
+        <a href="inventario.html">Inventario</a>
+        <a href="ventas.html">Ventas</a>
+        <a href="compras.html" class="activo">Compras</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="movimientos.html">Movimientos</a>
+        <a href="proveedores.html">Proveedores</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="#" id="cerrarSesion">Cerrar sesión</a>
+    </aside>
+
+    <main class="contenido contenedor-compras">
+  <header class="encabezado">
+    <h1>Registro de compras</h1>
+    <p>Registra las compras realizadas a tus proveedores y actualiza automáticamente el inventario.</p>
+  </header>
+
+  <section class="panel-compras">
+    <h2>Datos de la compra</h2>
+    <div class="form-compras">
+      <div>
+        <label for="proveedorCompra">Proveedor</label>
+        <select id="proveedorCompra"><option value="">Cargando proveedores...</option></select>
+      </div>
+      <div>
+        <label for="productoCompra">Producto</label>
+        <select id="productoCompra"><option value="">Cargando productos...</option></select>
+      </div>
+      <div>
+        <label for="cantidadCompra">Cantidad</label>
+        <input id="cantidadCompra" type="number" min="1" step="1" value="1">
+      </div>
+      <div>
+        <label for="costoCompra">Costo unitario (COP)</label>
+        <input id="costoCompra" type="number" min="1" step="1" placeholder="Ej. 3000">
+      </div>
+      <div>
+        <button class="btn-compras" id="btnAgregar" type="button">Agregar producto</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel-compras">
+    <h2>Productos de la compra</h2>
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr><th>Producto</th><th>Cantidad</th><th>Costo unitario</th><th>Subtotal</th><th>Acción</th></tr>
+        </thead>
+        <tbody id="tablaCarrito">
+          <tr><td colspan="5">Aún no has agregado productos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="total-compra">Total: <span id="totalCompra">$0</span></div>
+    <button class="btn-compras" id="btnRegistrar" type="button">Registrar compra y actualizar inventario</button>
+    <p id="mensajeCompras"></p>
+  </section>
+
+  <section class="panel-compras">
+    <h2>Últimas compras</h2>
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Total</th><th>Registro</th></tr></thead>
+        <tbody id="tablaHistorial"><tr><td colspan="5">Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js"></script>
+<script src="js/roles.js"></script>
+<script>
+(() => {
+  const db = firebase.firestore();
+  const auth = firebase.auth();
+  const $ = id => document.getElementById(id);
+
+  let productos = [];
+  let proveedores = [];
+  let carrito = [];
+
+  const pesos = valor => new Intl.NumberFormat("es-CO", {
+    style:"currency",currency:"COP",maximumFractionDigits:0
+  }).format(valor || 0);
+
+  function mensaje(texto, error=false) {
+    $("mensajeCompras").textContent = texto;
+    $("mensajeCompras").style.color = error ? "#b42318" : "#176b45";
+  }
+
+  function dibujarCarrito() {
+    const cuerpo = $("tablaCarrito");
+    if (!carrito.length) {
+      cuerpo.innerHTML = '<tr><td colspan="5">Aún no has agregado productos.</td></tr>';
+    } else {
+      cuerpo.innerHTML = carrito.map((item,i) => `
+        <tr>
+          <td>${item.nombre}</td>
+          <td>${item.cantidad}</td>
+          <td>${pesos(item.costo)}</td>
+          <td>${pesos(item.cantidad*item.costo)}</td>
+          <td><button class="btn-compras btn-secundario" data-quitar="${i}" type="button">Quitar</button></td>
+        </tr>`).join("");
+    }
+    $("totalCompra").textContent = pesos(
+      carrito.reduce((s,item)=>s+item.cantidad*item.costo,0)
+    );
+  }
+
+  async function cargarCatalogos() {
+    const [productosSnap, proveedoresSnap] = await Promise.all([
+      db.collection("productos").where("activo","==",true).get(),
+      db.collection("proveedores").get()
+    ]);
+
+    productos = productosSnap.docs
+      .map(doc=>({id:doc.id,...doc.data()}))
+      .filter(p=>!p.esDemo || p.esDemo === true);
+
+    proveedores = proveedoresSnap.docs.map(doc=>({id:doc.id,...doc.data()}));
+
+    $("productoCompra").innerHTML =
+      '<option value="">Selecciona un producto</option>' +
+      productos.map(p=>`<option value="${p.id}">${p.nombre} — Stock: ${p.stock || 0}</option>`).join("");
+
+    $("proveedorCompra").innerHTML =
+      '<option value="">Selecciona un proveedor</option>' +
+      proveedores.map(p=>`<option value="${p.id}">${p.nombre || "Proveedor sin nombre"}</option>`).join("");
+  }
+
+  function agregarProducto() {
+    const id = $("productoCompra").value;
+    const cantidad = Number($("cantidadCompra").value);
+    const costo = Number($("costoCompra").value);
+    const producto = productos.find(p=>p.id===id);
+
+    if (!producto) return mensaje("Selecciona un producto.",true);
+    if (!Number.isInteger(cantidad) || cantidad<=0) return mensaje("La cantidad debe ser un número entero mayor que cero.",true);
+    if (!Number.isFinite(costo) || costo<=0) return mensaje("Ingresa un costo unitario válido.",true);
+
+    const existente = carrito.find(item=>item.productoId===id);
+    if (existente) {
+      existente.cantidad += cantidad;
+      existente.costo = costo;
+    } else {
+      carrito.push({
+        productoId:id,
+        nombre:producto.nombre,
+        cantidad,
+        costo
+      });
+    }
+
+    dibujarCarrito();
+    mensaje("Producto agregado a la compra.");
+    $("cantidadCompra").value = 1;
+    $("costoCompra").value = "";
+  }
+
+  async function registrarCompra() {
+    const usuario = auth.currentUser;
+    const proveedorId = $("proveedorCompra").value;
+    const proveedor = proveedores.find(p=>p.id===proveedorId);
+
+    if (!usuario) return mensaje("Tu sesión no está activa. Inicia sesión nuevamente.",true);
+    if (!proveedor) return mensaje("Selecciona un proveedor.",true);
+    if (!carrito.length) return mensaje("Agrega al menos un producto.",true);
+
+    $("btnRegistrar").disabled = true;
+    mensaje("Registrando compra y actualizando existencias...");
+
+    try {
+      const perfilSnap = await db.collection("usuarios").doc(usuario.uid).get();
+      if (!perfilSnap.exists ||
+          perfilSnap.data().rol !== "administrador" ||
+          perfilSnap.data().activo !== true) {
+        throw new Error("Solo un administrador activo puede registrar compras.");
+      }
+
+      const compraRef = db.collection("compras").doc();
+      const movimientoRefs = carrito.map(()=>db.collection("movimientos").doc());
+      const referencias = carrito.map(item=>db.collection("productos").doc(item.productoId));
+
+      const total = carrito.reduce((s,item)=>s+item.cantidad*item.costo,0);
+
+      await db.runTransaction(async tx => {
+        const snapshots = [];
+        for (const ref of referencias) snapshots.push(await tx.get(ref));
+
+        snapshots.forEach((snap,i) => {
+          if (!snap.exists) throw new Error("Uno de los productos ya no existe.");
+          const stockAnterior = Number(snap.data().stock || 0);
+          const item = carrito[i];
+          const stockNuevo = stockAnterior + item.cantidad;
+
+          tx.update(referencias[i], {stock:stockNuevo});
+
+          tx.set(movimientoRefs[i], {
+            productoId:item.productoId,
+            productoNombre:item.nombre,
+            tipo:"entrada",
+            cantidad:item.cantidad,
+            stockAnterior,
+            stockNuevo,
+            motivo:"Entrada por compra a proveedor",
+            compraId:compraRef.id,
+            usuario:usuario.email || "",
+            usuarioId:usuario.uid,
+            fecha:firebase.firestore.FieldValue.serverTimestamp(),
+            esDemo:false
+          });
+        });
+
+        tx.set(compraRef, {
+          proveedorId:proveedor.id,
+          proveedorNombre:proveedor.nombre || "",
+          items:carrito.map(item=>({
+            productoId:item.productoId,
+            nombre:item.nombre,
+            cantidad:item.cantidad,
+            costoUnitario:item.costo,
+            subtotal:item.cantidad*item.costo
+          })),
+          total,
+          fecha:firebase.firestore.FieldValue.serverTimestamp(),
+          usuario:usuario.email || "",
+          usuarioId:usuario.uid,
+          estado:"Registrada",
+          esDemo:false
+        });
+      });
+
+      carrito = [];
+      dibujarCarrito();
+      await cargarCatalogos();
+      await cargarHistorial();
+      mensaje("Compra registrada correctamente. El inventario fue actualizado.");
+    } catch(error) {
+      mensaje("No se pudo registrar la compra: " + error.message,true);
+    } finally {
+      $("btnRegistrar").disabled = false;
+    }
+  }
+
+  async function cargarHistorial() {
+    const snap = await db.collection("compras").orderBy("fecha","desc").limit(15).get();
+    if (snap.empty) {
+      $("tablaHistorial").innerHTML='<tr><td colspan="5">Todavía no hay compras registradas.</td></tr>';
+      return;
+    }
+
+    $("tablaHistorial").innerHTML = snap.docs.map(doc=>{
+      const c=doc.data();
+      const fecha=c.fecha && c.fecha.toDate ? c.fecha.toDate().toLocaleString("es-CO") : "Pendiente";
+      const cantidad=(c.items||[]).reduce((s,item)=>s+Number(item.cantidad||0),0);
+      return `<tr>
+        <td>${fecha}</td>
+        <td>${c.proveedorNombre || "Sin proveedor"}</td>
+        <td>${cantidad} unidades</td>
+        <td>${pesos(c.total)}</td>
+        <td>${c.esDemo ? "DEMO" : "Real"}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  $("btnAgregar").addEventListener("click",agregarProducto);
+  $("btnRegistrar").addEventListener("click",registrarCompra);
+  $("tablaCarrito").addEventListener("click",e=>{
+    const boton=e.target.closest("[data-quitar]");
+    if (!boton) return;
+    carrito.splice(Number(boton.dataset.quitar),1);
+    dibujarCarrito();
+  });
+
+  auth.onAuthStateChanged(async usuario=>{
+    if (!usuario) {
+      mensaje("Inicia sesión como administrador para usar Compras.",true);
+      $("btnRegistrar").disabled=true;
+      $("btnAgregar").disabled=true;
+      return;
+    }
+    try {
+      await cargarCatalogos();
+      await cargarHistorial();
+    } catch(error) {
+      mensaje("Error cargando productos o proveedores: "+error.message,true);
+    }
+  });
+})();
+</script>
+</body>
+</html>
